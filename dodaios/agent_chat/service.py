@@ -356,6 +356,26 @@ def _seen_directly(cwd: str, attached: list[Any], images: tuple[str, ...]) -> li
     ]
 
 
+def _opened_by(session: Any, author: dict[str, str] | None, history: list[Any]) -> str:
+    """The agent that opened a coding thread, ``""`` when the person did.
+
+    The store names it from the thread's first message on (``started_by``). On
+    that first turn the session object is older than the message, so the
+    author of a message into an empty thread stands in: the same value on
+    every turn, which keeps the thread's system prompt the same.
+    """
+    if str(getattr(session, "surface", "") or "") != "agent":
+        return ""
+    from dodaios.briefs import settings as brief_settings
+
+    if not brief_settings.current().standing_rules:
+        return ""
+    known = str(getattr(session, "started_by", "") or "")
+    if known or history or not author:
+        return known
+    return str(author.get("agent_id") or "")
+
+
 def _attachment_receipts(attached: list[Any]) -> list[dict[str, Any]]:
     """What a ``user_message`` event keeps of the files that came with it."""
     return [
@@ -2346,6 +2366,7 @@ class AgentChatService:
                 stance=session.permission_mode if kit.uses_stance else "",
                 output_language=output_language,
                 goal_turn=native_goal,
+                opened_by=_opened_by(session, author, history),
                 control_service=self,
                 on_steer=lambda writer, _sid=session_id, _tid=turn_id: self._set_steerer(
                     _sid, _tid, writer
